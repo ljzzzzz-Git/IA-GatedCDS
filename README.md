@@ -41,6 +41,7 @@ IA-GatedCDS/
 │   ├── metrics.py            # Drug-macro PCC (Eq. 6), Within-drug MSE (Eq. 7), Drug-macro AUROC/AUPR, clustered bootstrap CI
 │   └── interpretability.py   # 32-step Integrated Gradients, completeness error, exact hypergeometric null test, |R| vs |F| decomposition
 ├── scripts/
+│   ├── prepare_features.py   # Leakage-free Morgan FP, STRING top-2,000 gene selection, Z-score, & grouped 5-fold splits
 │   ├── train.py              # Standalone training CLI (Adam lr=3e-4, 500-step warmup + cosine decay, batch=512)
 │   ├── evaluate.py           # Standalone internal / external (gCSI, CCLE) evaluation CLI
 │   ├── run_interpretability.py # Reproduces 112-drug target-count-matched hypergeometric enrichment
