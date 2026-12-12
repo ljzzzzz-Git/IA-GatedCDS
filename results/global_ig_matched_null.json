@@ -1,0 +1,20 @@
+{
+  "n_drugs": 112,
+  "target_count_min": 1,
+  "target_count_median": 1.0,
+  "target_count_max": 5,
+  "n_single_target_drugs": 72,
+  "n_multi_target_drugs": 40,
+  "obs_median_best_rank": 427.5,
+  "obs_mean_best_rank": 628.94,
+  "matched_null_expected_median_of_medians": 782.0,
+  "matched_null_expected_mean_rank": 853.4,
+  "obs_median_u_exact": 0.2645,
+  "corr_median_best_rank": 527.5,
+  "corr_median_u_exact": 0.3662,
+  "wilcoxon_u_vs_0.5_p": 2.9646699163799247e-06,
+  "wilcoxon_rank_vs_null_median_p": 8.811708971270533e-05,
+  "wilcoxon_ig_vs_pearson_p": 0.16291216367547978,
+  "mc_100k_p_median_rank": 2e-05,
+  "mc_100k_p_mean_rank": 0.0
+}

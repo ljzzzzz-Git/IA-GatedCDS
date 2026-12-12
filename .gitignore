@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+runs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.npz
+*.h5
+*.parquet
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
