@@ -107,11 +107,14 @@ def main() -> None:
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
-    set_seed(args.seed)
     device = torch.device(args.device)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
     npz = np.load(args.data, allow_pickle=True)
+    fold = int(npz["fold"]) if "fold" in npz else 0
+    actual_seed = args.seed + fold
+    set_seed(actual_seed)
+    order = torch.Generator(device=device).manual_seed(actual_seed)
     xd_tr = torch.tensor(npz["X_drug_train"], dtype=torch.float32)
     xe_tr = torch.tensor(npz["X_expr_train"], dtype=torch.float32)
     y_tr = torch.tensor(npz["y_train"], dtype=torch.float32)
@@ -119,15 +122,25 @@ def main() -> None:
     xe_va = torch.tensor(npz["X_expr_val"], dtype=torch.float32)
     y_va = torch.tensor(npz["y_val"], dtype=torch.float32)
 
-    train_loader = DataLoader(TensorDataset(xd_tr, xe_tr, y_tr), batch_size=args.batch_size, shuffle=True, drop_last=False)
-    val_loader = DataLoader(TensorDataset(xd_va, xe_va, y_va), batch_size=args.batch_size * 2, shuffle=False)
+    if len(y_tr) < 2 or args.batch_size < 2:
+        raise ValueError("Training requires at least two rows and batch size >= 2")
+    train_data = tuple(t.to(device) for t in (xd_tr, xe_tr, y_tr))
+    val_loader = DataLoader(TensorDataset(xd_va, xe_va, y_va), batch_size=args.batch_size,
+                            shuffle=False, generator=torch.Generator())
+
+    def batches(indices):
+        chunks = list(indices.split(args.batch_size))
+        if len(chunks) > 1 and len(chunks[-1]) == 1:
+            tail = chunks.pop()
+            chunks[-1] = torch.cat([chunks[-1], tail])
+        return chunks
 
     model = build_model(args.model, xd_tr.shape[1], xe_tr.shape[1], args.embed_dim, args.dropout, args.film_bound).to(device)
     n_params = count_parameters(model)
     print(f"[Train] model={args.model} | params={n_params:,} | device={device}")
 
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
-    total_steps = max(1, args.epochs * len(train_loader))
+    total_steps = max(1, args.epochs * len(batches(torch.arange(len(y_tr)))))
 
     def lr_lambda(step: int) -> float:
         if step < args.warmup_steps:
@@ -143,8 +156,9 @@ def main() -> None:
 
     for epoch in range(1, args.epochs + 1):
         model.train()
-        for xd, xe, y in train_loader:
-            xd, xe, y = xd.to(device), xe.to(device), y.to(device)
+        permutation = torch.randperm(len(y_tr), generator=order, device=device)
+        for ids in batches(permutation):
+            xd, xe, y = (t[ids] for t in train_data)
             optimizer.zero_grad(set_to_none=True)
             pred = model(xd, xe)
             loss = mse_loss(pred, y)
@@ -171,6 +185,8 @@ def main() -> None:
     bundle = {
         "format": CHECKPOINT_FORMAT,
         "model_name": args.model,
+        "fold": fold,
+        "regime": str(npz["regime"]) if "regime" in npz else None,
         "input_widths": [int(xd_tr.shape[1]), int(xe_tr.shape[1])],
         "condition_source": "cell" if args.model == "expr_conditioned" else "drug",
         "train_config": {
@@ -182,6 +198,7 @@ def main() -> None:
             "weight_decay": args.weight_decay,
             "warmup_steps": args.warmup_steps,
             "seed": args.seed,
+            "effective_seed": actual_seed,
         },
         "best_val_mse": best_val_mse,
         "model_state_dict": best_state,

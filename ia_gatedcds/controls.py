@@ -88,15 +88,15 @@ class SameInputDeepDRDNN(nn.Module):
             nn.Linear(512, 256), nn.BatchNorm1d(256), nn.ReLU(), nn.Dropout(dropout),
             nn.Linear(256, 128), nn.BatchNorm1d(128), nn.ReLU(),
         )
-        self.head = nn.Sequential(
-            nn.Linear(256, 256), nn.BatchNorm1d(256), nn.ReLU(), nn.Dropout(dropout),
+        self.fusion = nn.Sequential(
+            nn.Linear(256, 512), nn.BatchNorm1d(512), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(512, 256), nn.BatchNorm1d(256), nn.ReLU(), nn.Dropout(dropout),
             nn.Linear(256, 128), nn.BatchNorm1d(128), nn.ReLU(), nn.Dropout(dropout),
-            nn.Linear(128, 64), nn.BatchNorm1d(64), nn.ReLU(),
-            nn.Linear(64, 1),
+            nn.Linear(128, 1),
         )
 
-    def forward(self, drug: torch.Tensor, expression: torch.Tensor) -> torch.Tensor:
-        return self.head(torch.cat([self.drug_enc(drug), self.expr_enc(expression)], dim=-1)).squeeze(-1)
+    def forward(self, drug, expression):
+        return self.fusion(torch.cat([self.drug_enc(drug), self.expr_enc(expression)], dim=-1)).squeeze(-1)
 
 
 class PlainConcatMLP(nn.Module):
